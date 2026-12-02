@@ -1,39 +1,38 @@
-// Where the todos are kept.
-//
-// For now they are saved in this browser (localStorage), so they disappear
-// if you clear the browser and every visitor has their own separate list.
-// Later these same four functions will save to a Supabase database instead,
-// one list per signed-in user, and the rest of the app won't need to change.
+// Where the todos are kept: the `todos` table in our Supabase database.
+// The database fills in whose todo it is (user_id), so the app never sends it,
+// and the database rules hand each person only their own rows.
 
-const KEY = 'todos'
+import { supabase } from './supabase.js'
 
-function read() {
-  return JSON.parse(localStorage.getItem(KEY) ?? '[]')
-}
-
-function write(todos) {
-  localStorage.setItem(KEY, JSON.stringify(todos))
+function check(error) {
+  if (error) throw error
 }
 
 export async function listTodos() {
-  return read()
+  const { data, error } = await supabase
+    .from('todos')
+    .select('*')
+    .order('created_at', { ascending: true })
+  check(error)
+  return data
 }
 
 export async function addTodo(title) {
-  const todo = {
-    id: crypto.randomUUID(),
-    title,
-    done: false,
-    created_at: new Date().toISOString(),
-  }
-  write([...read(), todo])
-  return todo
+  const { data, error } = await supabase
+    .from('todos')
+    .insert({ title })
+    .select()
+    .single()
+  check(error)
+  return data
 }
 
 export async function updateTodo(id, changes) {
-  write(read().map((t) => (t.id === id ? { ...t, ...changes } : t)))
+  const { error } = await supabase.from('todos').update(changes).eq('id', id)
+  check(error)
 }
 
 export async function deleteTodo(id) {
-  write(read().filter((t) => t.id !== id))
+  const { error } = await supabase.from('todos').delete().eq('id', id)
+  check(error)
 }
